@@ -54,7 +54,6 @@ html, body {
   min-height: 100vh;
   background-color: var(--bg-pitch);
   background-image: var(--bg-grad);
-  background-attachment: fixed;
   color: var(--white-pure);
   font-family: var(--font-sans);
   overflow-x: clip;
@@ -87,10 +86,17 @@ input, textarea, select, .allow-copy {
 
 .c6t-bg-stage {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100lvh;
+  min-height: 100vh;
   pointer-events: none;
   z-index: 0;
   overflow: hidden;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  contain: strict;
 }
 
 .c6t-bg-grid {
@@ -126,15 +132,16 @@ input, textarea, select, .allow-copy {
 
 .c6t-bg-watermark {
   position: absolute;
-  top: 50%;
+  top: 340px;
   left: 50%;
-  transform: translate(-50%, -50%);
-  width: min(440px, 74vw);
-  height: min(440px, 74vw);
+  transform: translate3d(-50%, -50%, 0);
+  width: min(400px, 70vw);
+  height: min(400px, 70vw);
   display: flex;
   align-items: center;
   justify-content: center;
-  opacity: 0.055;
+  opacity: 0.05;
+  will-change: auto;
 }
 .c6t-bg-watermark-img {
   width: 100%;
@@ -1253,4 +1260,369 @@ body.on-login-route .c6e-site-footer {
   .player-nick-text, .player-role-sub { max-width: 86px; }
   .mirror-card { padding: 18px 15px; border-radius: 16px; }
   .c6e-site-footer { margin-bottom: 96px; }
+}
+
+
+/* ============================================================================
+   V33: ПРОФИЛЬ, БАННЕР, СТАТИСТИКА, ДИНАМИЧНАЯ МОБИЛЬНАЯ ПАНЕЛЬ И ПЛАВАЮЩИЙ ЧАТ
+   ============================================================================ */
+
+/* Запрет случайного выделения текста при тапе на эмблему SO2 и инлайн-ID */
+.so2-compact-emblem-btn,
+.profile-inline-meta,
+.profile-inline-id-btn {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  -webkit-touch-callout: none !important;
+}
+
+/* Большой чистый баннер профиля (без текстов и кнопок поверх картинки) */
+.profile-clean-banner {
+  position: relative;
+  width: 100%;
+  height: 180px;
+  border-radius: 16px;
+  background-color: #0c0c12;
+  background-image: linear-gradient(135deg, rgba(200, 24, 37, 0.22) 0%, rgba(12, 12, 18, 0.96) 55%, rgba(200, 24, 37, 0.10) 100%);
+  background-size: cover;
+  background-position: center;
+  border: 1px solid var(--edge-bright);
+  overflow: hidden;
+  box-shadow: inset 0 -24px 36px rgba(5, 5, 7, 0.55);
+}
+@media (min-width: 768px) {
+  .profile-clean-banner {
+    height: 225px;
+  }
+}
+
+.profile-identity-block {
+  position: relative;
+  padding: 0 14px 4px 14px;
+  margin-top: -46px;
+  margin-bottom: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.profile-identity-top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.profile-identity-avatar {
+  width: 94px;
+  height: 94px;
+  border-radius: 50%;
+  border: 3px solid #050507;
+  box-shadow: 0 0 0 2px var(--accent-bright), 0 10px 26px rgba(0, 0, 0, 0.8);
+  background: #0a0a0e;
+  overflow: hidden;
+  flex-shrink: 0;
+  position: relative;
+}
+.profile-identity-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.profile-identity-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  padding-bottom: 4px;
+}
+
+.profile-name-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.profile-name-h2 {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.15;
+}
+
+.profile-flag-emoji {
+  font-size: 19px;
+  line-height: 1;
+}
+
+.profile-inline-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--white-dim);
+  font-weight: 600;
+}
+
+.profile-inline-id-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--edge-light);
+  color: var(--white-soft);
+  font-family: var(--font-num);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.18s ease, color 0.18s ease;
+}
+.profile-inline-id-btn:hover {
+  border-color: var(--accent-soft);
+  color: #ffffff;
+}
+
+.profile-bio-quote {
+  font-size: 13px;
+  color: var(--white-soft);
+  line-height: 1.5;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border-left: 2.5px solid var(--accent-bright);
+  max-width: 560px;
+}
+
+/* Новые бейджи ролей: DEV (красно-белая галочка + [DEV]) и Admin */
+.c6e-dev-link-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 2px 6px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(200, 24, 37, 0.28), rgba(255, 255, 255, 0.08));
+  border: 1px solid rgba(240, 72, 86, 0.72);
+  color: #ffffff;
+  text-decoration: none;
+  font-family: var(--font-num);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  vertical-align: middle;
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+.c6e-dev-link-pill:hover {
+  transform: translateY(-1px);
+  border-color: #ffffff;
+}
+
+.c6e-admin-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px 2px 5px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  color: #bae6fd;
+  font-family: var(--font-num);
+  font-size: 10px;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+/* Блок статистики профиля: слева чистый счётчик киллов (БЕЗ круга), по центру K/D и справа W/R (бело-красная шкала) */
+.profile-stats-trio {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  justify-items: center;
+  gap: 10px;
+  padding: 22px 12px 18px 12px;
+  border-radius: 16px;
+  background: var(--glass-subcard);
+  border: 1px solid var(--edge-light);
+}
+
+.kills-plain-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 4px;
+  padding: 10px 6px;
+}
+.kills-plain-icon {
+  font-size: 14px;
+  color: var(--accent-soft);
+  margin-bottom: 2px;
+}
+.kills-plain-num {
+  font-family: var(--font-num);
+  font-size: clamp(28px, 5vw, 38px);
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1;
+  letter-spacing: 0.5px;
+}
+.kills-plain-lbl {
+  font-family: var(--font-num);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.9px;
+  color: var(--white-dim);
+  text-transform: uppercase;
+  margin-top: 4px;
+}
+
+/* Бело-красная динамическая круговая шкала (левая сторона белая, правая красная) */
+.gauge-track-red {
+  fill: none;
+  stroke: rgba(200, 24, 37, 0.65);
+  stroke-linecap: round;
+}
+.gauge-arc-white {
+  fill: none;
+  stroke: #f7f6f2;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.72s var(--ease-pro);
+}
+
+/* Плавающая полупрозрачная кнопка Общего чата (справа снизу над нижней панелью) */
+.floating-global-chat-btn {
+  position: fixed;
+  right: 16px;
+  bottom: 92px;
+  z-index: 98;
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  background: rgba(16, 15, 22, 0.68);
+  border: 1px solid rgba(247, 246, 242, 0.22);
+  color: var(--white-pure);
+  font-size: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition: transform 0.22s var(--ease-pro), background-color 0.22s ease, border-color 0.22s ease;
+}
+.floating-global-chat-btn:hover,
+.floating-global-chat-btn:active {
+  background: rgba(200, 24, 37, 0.78);
+  border-color: var(--accent-soft);
+  transform: translateY(-2px) scale(1.04);
+}
+body.on-login-route .floating-global-chat-btn {
+  display: none !important;
+}
+@media (min-width: 920px) {
+  .floating-global-chat-btn {
+    bottom: 24px;
+    right: 24px;
+  }
+}
+
+/* ДИНАМИЧНАЯ МОБИЛЬНАЯ ПАНЕЛЬ НАВИГАЦИИ:
+   По умолчанию свёрнута в центральный логотип -> 1-й клик плавно выдвигает по 2 раздела с обеих сторон -> 2-й клик открывает стеклянный хаб */
+@media (max-width: 919px) {
+  .c6t-capsule-dock {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    width: auto !important;
+    max-width: calc(100vw - 20px) !important;
+    padding: 6px !important;
+    gap: 0 !important;
+    border-radius: 999px !important;
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    transition: background-color 0.34s var(--ease-pro), border-color 0.34s var(--ease-pro), padding 0.34s var(--ease-pro), box-shadow 0.34s var(--ease-pro);
+  }
+
+  .c6t-capsule-dock.is-expanded {
+    padding: 6px 10px !important;
+    gap: 4px !important;
+    background: linear-gradient(160deg, rgba(16, 15, 22, 0.90) 0%, rgba(7, 7, 10, 0.95) 100%) !important;
+    border: 1px solid var(--edge-bright) !important;
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.90), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+  }
+
+  .capsule-wing {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    max-width: 0;
+    opacity: 0;
+    overflow: hidden;
+    pointer-events: none;
+    transform: scale(0.84);
+    transition: max-width 0.38s var(--ease-pro), opacity 0.28s ease, transform 0.36s var(--ease-pro);
+  }
+  .capsule-wing.wing-left { transform-origin: right center; }
+  .capsule-wing.wing-right { transform-origin: left center; }
+
+  .c6t-capsule-dock.is-expanded .capsule-wing {
+    max-width: 165px;
+    opacity: 1;
+    pointer-events: auto;
+    transform: scale(1);
+  }
+
+  .c6t-capsule-dock .capsule-nav-btn {
+    min-width: 68px;
+    flex-shrink: 0;
+  }
+
+  .c6t-capsule-dock .capsule-hub-center {
+    top: 0 !important;
+    margin: 0 2px;
+    transition: transform 0.32s var(--ease-pro);
+  }
+  .c6t-capsule-dock.is-expanded .capsule-hub-center {
+    transform: translateY(-10px);
+  }
+}
+
+/* Стеклянный эффект (glassmorphism) для окна дополнительных разделов */
+.glass-drawer-backdrop {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: opacity 0.24s ease;
+}
+.glass-more-window {
+  background: linear-gradient(155deg, rgba(22, 20, 28, 0.82), rgba(9, 9, 14, 0.88)) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+/* Переключатель приватности */
+.privacy-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--edge-light);
+  font-size: 12.5px;
+  color: var(--white-soft);
+}
+.privacy-toggle-row input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent-bright);
+  cursor: pointer;
 }
