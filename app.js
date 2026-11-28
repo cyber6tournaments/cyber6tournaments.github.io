@@ -60,7 +60,11 @@ function getSO2EmblemSVG(size = 16) {
 
 
 function getDevBadgeHTML() {
-  return `<span class="c6e-dev-pill" title="Официальный разработчик платформы"><svg width="11" height="11" viewBox="0 0 24 24" fill="none"><polygon points="12,1.5 21,6.5 21,17.5 12,22.5 3,17.5 3,6.5" fill="#d97706" stroke="#fde047" stroke-width="1.8"/><path d="M8.5 12.2l2.3 2.3 4.8-5.1" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>DEV</span>`;
+  return `<a href="https://t.me/kascheff" target="_blank" rel="noopener" class="c6e-dev-link-pill" onclick="event.stopPropagation()" title="Разработчик Cyber 6 (@kascheff)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><polygon points="12,1.5 21,6.5 21,17.5 12,22.5 3,17.5 3,6.5" fill="#c81825" stroke="#ffffff" stroke-width="1.8"/><path d="M8.2 12.2l2.5 2.5 5.1-5.4" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>[DEV]</a>`;
+}
+
+function getAdminCheckSVG() {
+  return `<span class="c6e-admin-check" title="Администратор площадки"><svg width="12" height="12" viewBox="0 0 24 24" fill="none"><polygon points="12,1.5 20.5,6.5 20.5,17.5 12,22.5 3.5,17.5 3.5,6.5" fill="#0ea5e9" stroke="#e0f2fe" stroke-width="1.7"/><path d="M8.2 12.2l2.5 2.5 5.1-5.4" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>ADMIN</span>`;
 }
 
 function getOfficialCheckSVG(size = 14, title = "Подтверждённый статус") {
@@ -72,7 +76,8 @@ function renderUserBadgesHTML(u) {
   let out = "";
   const isDev = Boolean(u.hasDevBadge || String(u.email || "").toLowerCase() === FOUNDER_ADMIN_EMAIL);
   if (isDev) out += getDevBadgeHTML();
-  if (u.verifiedBadge) out += getOfficialCheckSVG(14, "Верифицированный игрок");
+  else if (u.isAdmin) out += getAdminCheckSVG();
+  if (u.verifiedBadge && !isDev && !u.isAdmin) out += getOfficialCheckSVG(14, "Верифицированный игрок");
   return out;
 }
 
@@ -110,6 +115,13 @@ function normalizeSafeUserObj(raw, fbUser = null) {
     region: raw?.region || regLoc.label,
     regionFlag: raw?.regionFlag || regLoc.flag,
     playRole: raw?.playRole || (isFounder ? "Капитан (IGL)" : "Рифлер / Энтри"),
+    bio: raw?.bio || "",
+    privacy: {
+      allowDm: raw?.privacy?.allowDm || "all",
+      showAge: raw?.privacy?.showAge !== false,
+      showStats: raw?.privacy?.showStats !== false,
+      showHistory: raw?.privacy?.showHistory !== false
+    },
     avatar: raw?.avatar || `https://api.dicebear.com/7.x/bottts-neutral/svg?seed=${encodeURIComponent(nick)}&backgroundColor=8f0d17`,
     banner: raw?.banner || "",
     provider: raw?.provider || "Firebase Auth",
@@ -157,28 +169,33 @@ function getStatCustomEmblemSVG(type) {
   return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--accent-soft)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 20 8 17 20 7 20 4 8" fill="var(--accent-glow)"/><path d="M9 12h6M12 9v6" stroke="#ffffff"/></svg>`;
 }
 
-function buildDynamicCircularGauge({ id, size, strokeWidth, pct, centerValue, centerSub, label, isPositive, elevated = false }) {
+function formatAgeRu(ageRaw) {
+  const n = parseInt(ageRaw, 10);
+  if (isNaN(n) || n <= 0) return "";
+  const mod100 = n % 100;
+  const mod10 = n % 10;
+  let word = "лет";
+  if (mod100 < 11 || mod100 > 14) {
+    if (mod10 === 1) word = "год";
+    else if (mod10 >= 2 && mod10 <= 4) word = "года";
+  }
+  return `${n} ${word}`;
+}
+
+function buildDynamicCircularGauge({ id, size, strokeWidth, pct, centerValue, centerSub, label, elevated = false }) {
   const r = (size / 2) - strokeWidth - 2;
   const circ = 2 * Math.PI * r;
-  const clampedPct = Math.max(0, Math.min(100, pct));
+  const clampedPct = Math.max(0, Math.min(100, Number(pct) || 0));
   const offset = (circ - (circ * clampedPct) / 100).toFixed(1);
-  const gradId = `gaugeGrad_${id}`;
-  const c1 = isPositive ? "#15803d" : "#b81421";
-  const c2 = isPositive ? "#065f46" : "#6e0b14";
-  const numFontSize = Math.round(size * 0.18);
+  const numFontSize = Math.round(size * 0.19);
 
+  // Левая сторона заполняется белым, правая (остаток) — красным!
   return `
     <div class="gauge-item ${elevated ? 'center-elevated' : ''}">
       <div class="gauge-ring-wrap" style="width:${size}px; height:${size}px;">
-        <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
-          <defs>
-            <linearGradient id="${gradId}" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="${c1}"/>
-              <stop offset="100%" stop-color="${c2}"/>
-            </linearGradient>
-          </defs>
-          <circle class="gauge-track-neg" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${strokeWidth}"></circle>
-          <circle class="gauge-arc-pos" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke="url(#${gradId})" stroke-width="${strokeWidth}" stroke-dasharray="${circ.toFixed(2)}" stroke-dashoffset="${offset}"></circle>
+        <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="transform: rotate(-90deg) scaleY(-1);">
+          <circle class="gauge-track-red" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${strokeWidth}"></circle>
+          <circle class="gauge-arc-white" cx="${size / 2}" cy="${size / 2}" r="${r}" stroke-width="${strokeWidth}" stroke-dasharray="${circ.toFixed(2)}" stroke-dashoffset="${offset}"></circle>
         </svg>
         <div class="gauge-center-readout">
           <span class="gauge-val-num" style="font-size:${numFontSize}px;">${escapeHTML(centerValue)}</span>
@@ -340,24 +357,47 @@ function compressPhoneImageToDataUrl(file, maxSize = 260, quality = 0.84) {
   });
 }
 
+let profileEditDraft = null;
+
+function captureProfileFormDraft() {
+  const nickEl = document.getElementById("prof-edit-nick");
+  if (!nickEl) return;
+  profileEditDraft = {
+    nick: nickEl.value,
+    so2Id: document.getElementById("prof-edit-so2id")?.value ?? "",
+    so2ProfileLink: document.getElementById("prof-edit-so2link")?.value ?? "",
+    age: document.getElementById("prof-edit-age")?.value ?? "",
+    playRole: document.getElementById("prof-edit-role")?.value ?? "",
+    bio: document.getElementById("prof-edit-bio")?.value ?? "",
+    allowDm: document.getElementById("prof-priv-dm")?.value ?? "all",
+    showAge: Boolean(document.getElementById("prof-priv-age")?.checked ?? true),
+    showStats: Boolean(document.getElementById("prof-priv-stats")?.checked ?? true),
+    showHistory: Boolean(document.getElementById("prof-priv-history")?.checked ?? true)
+  };
+}
+
 document.getElementById("phonePlayerAvatarInput")?.addEventListener("change", async (e) => {
   const file = e.target.files && e.target.files[0];
   if (!file || !currentUser) return;
+  captureProfileFormDraft();
   try {
     currentUser.avatar = await compressPhoneImageToDataUrl(file, 260, 0.85);
     saveCurrentUserEverywhere();
     window.showMirrorToast(currentUser.accountType === "organizer" ? "Логотип организации обновлён!" : "Аватарка профиля обновлена!");
   } catch (err) { window.showMirrorToast("Не удалось обработать фото", true); }
+  e.target.value = "";
 });
 
 document.getElementById("phoneProfileBannerInput")?.addEventListener("change", async (e) => {
   const file = e.target.files && e.target.files[0];
   if (!file || !currentUser) return;
+  captureProfileFormDraft();
   try {
-    currentUser.banner = await compressPhoneImageToDataUrl(file, 920, 0.82);
+    currentUser.banner = await compressPhoneImageToDataUrl(file, 960, 0.84);
     saveCurrentUserEverywhere();
-    window.showMirrorToast("Баннер установлен!");
+    window.showMirrorToast("Баннер профиля установлен!");
   } catch (err) { window.showMirrorToast("Не удалось загрузить баннер", true); }
+  e.target.value = "";
 });
 
 document.getElementById("phoneClanAvatarInput")?.addEventListener("change", async (e) => {
@@ -663,6 +703,7 @@ function _startPrivateListeners(uid, isAdm) {
     const map = new Map();
     [...dmSent, ...dmRecv].forEach(m => map.set(m.id, m));
     cloudDirectMessages = [...map.values()].sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    if (typeof updateNotificationsBadgeUI === "function") updateNotificationsBadgeUI();
     if (typeof renderChatSection === "function") renderChatSection();
   };
   _privateUnsubs.push(onSnapshot(query(collection(db, "direct_messages"), where("fromUid", "==", uid)), (snap) => {
@@ -849,7 +890,7 @@ function getExtraSectionsForUser() {
     list.push({ key: "organizer", route: "/organizer", title: "Панель организатора", sub: "Турниры, сетки и судьи", icon: "fa-trophy" });
   }
   list.push(
-    { key: "chat", route: "/chat", title: "Общий и личный чат", sub: "Сообщения и ЛС", icon: "fa-comments" },
+    { key: "messages", route: "/chat", title: "Сообщения", sub: "Личные переписки", icon: "fa-envelope" },
     { key: "rules", route: "/rules", title: "Регламент арены", sub: "Правила Standoff 2", icon: "fa-book-open" },
     { key: "support", route: "/support", title: "Тех. поддержка", sub: "Тикеты и помощь 24/7", icon: "fa-headset" }
   );
@@ -884,12 +925,55 @@ window.toggleGlassMoreModal = (ev = null) => {
 };
 window.closeGlassMoreModal = () => { const bd = document.getElementById("glass-more-backdrop"); if (bd) bd.classList.remove("open"); };
 
+let mobileDockExpanded = false;
+
+window.collapseMobileDock = () => {
+  mobileDockExpanded = false;
+  const dock = document.getElementById("mirror-bottom-nav");
+  if (dock) dock.classList.remove("is-expanded");
+};
+
+window.handleMobileCenterHubTap = (ev) => {
+  if (ev) ev.stopPropagation();
+  const dock = document.getElementById("mirror-bottom-nav");
+  if (!mobileDockExpanded) {
+    mobileDockExpanded = true;
+    if (dock) dock.classList.add("is-expanded");
+    return;
+  }
+  window.toggleGlassMoreModal(ev);
+};
+
+document.addEventListener("click", (ev) => {
+  if (!mobileDockExpanded) return;
+  const dock = document.getElementById("mirror-bottom-nav");
+  if (dock && !dock.contains(ev.target)) {
+    window.collapseMobileDock();
+  }
+});
+
+window.openGlobalChatOnly = () => {
+  if (!currentUser) return window.goRoute("/authorization");
+  window.closeGlassMoreModal();
+  window.collapseMobileDock();
+  activeChatMode = "global";
+  window.goRoute("/chat");
+};
+
+window.openDirectMessagesOnly = () => {
+  if (!currentUser) return window.goRoute("/authorization");
+  window.closeGlassMoreModal();
+  window.collapseMobileDock();
+  activeChatMode = "dm";
+  window.goRoute("/chat");
+};
+
 window.openExtraGlassSection = (secKey) => {
   window.closeGlassMoreModal();
   if (secKey === "profile") { viewedProfileUid = null; return window.goRoute("/profile"); }
   if (secKey === "clan") { viewedClanId = null; return window.goRoute("/clan"); }
   if (secKey === "organizer") return window.goRoute("/organizer");
-  if (secKey === "chat") return window.goRoute("/chat");
+  if (secKey === "messages" || secKey === "chat") return window.openDirectMessagesOnly();
   selectedExtraSectionKey = secKey;
   if (!currentUser) {
     window.showMirrorToast("Войдите или зарегистрируйтесь!", true);
@@ -937,6 +1021,7 @@ function detectInitialRoute() {
 window.goRoute = (route, ev = null) => {
   if (ev && typeof ev.preventDefault === "function") ev.preventDefault();
   window.closeGlassMoreModal();
+  if (window.collapseMobileDock) window.collapseMobileDock();
   const target = normalizeRouteAlias(route);
   if (!currentUser && target !== "/feed" && target !== "/authorization") {
     window.showMirrorToast("Войдите или зарегистрируйтесь, чтобы продолжить!", true);
@@ -1390,6 +1475,19 @@ function renderOrganizerProfileView(targetOrg, isOwnProfile) {
   `;
 }
 
+function canCurrentUserDmTarget(targetUser) {
+  if (!currentUser || !targetUser || targetUser.uid === currentUser.uid) return false;
+  if (currentUser.isAdmin) return true;
+  const mode = targetUser.privacy?.allowDm || "all";
+  if (mode === "none") return false;
+  if (mode === "clan") {
+    const myC = getPlayerClan(currentUser);
+    const tgC = getPlayerClan(targetUser);
+    return Boolean(myC && tgC && myC.id === tgC.id);
+  }
+  return true;
+}
+
 function renderPlayerProfileSection() {
   const root = document.getElementById("profile-stage-root");
   if (!root || !currentUser) return;
@@ -1397,7 +1495,6 @@ function renderPlayerProfileSection() {
   const targetUser = viewedProfileUid ? (cloudUsers.find(u => u.uid === viewedProfileUid) || currentUser) : currentUser;
   const isOwnProfile = targetUser.uid === currentUser.uid;
 
-  // Если это профиль организатора — рендерим отдельный дизайн Организатора!
   if (targetUser.accountType === "organizer") {
     return renderOrganizerProfileView(targetUser, isOwnProfile);
   }
@@ -1407,15 +1504,34 @@ function renderPlayerProfileSection() {
   const history = Array.isArray(targetUser.matchHistory) ? targetUser.matchHistory : [];
   const needOnboarding = isOwnProfile && (!currentUser.profileCompleted || isEditingPlayerProfile);
 
+  const priv = targetUser.privacy || { allowDm: "all", showAge: true, showStats: true, showHistory: true };
+  const canSeeAge = isOwnProfile || priv.showAge !== false;
+  const canSeeStats = isOwnProfile || priv.showStats !== false;
+  const canSeeHistory = isOwnProfile || priv.showHistory !== false;
+  const canDm = canCurrentUserDmTarget(targetUser);
+
   const kdNum = parseFloat(st.kd || "0") || 0;
   const kdFormatted = kdNum.toFixed(2);
   const wrPct = (st.matchesPlayed || 0) > 0 ? Math.round(((st.wins || 0) / st.matchesPlayed) * 100) : 0;
   const cpVal = targetUser.cp || 0;
 
-  const kdPct = Math.max(8, Math.min(100, Math.round((kdNum / 2.2) * 100)));
-  const wrGaugePct = Math.max(8, Math.min(100, wrPct));
+  // Динамическое заполнение: K/D (0.00..2.50 -> 0..100%), W/R (0..100%)
+  const kdPct = kdNum <= 0 ? 0 : Math.min(100, Math.round((kdNum / 2.5) * 100));
+  const wrGaugePct = Math.max(0, Math.min(100, wrPct));
 
-  const mainRole = targetUser.playRole || "Рифлер / Энтри";
+  // Берём значения из черновика, если пользователь загружал фото во время редактирования
+  const d = (isOwnProfile && profileEditDraft) ? profileEditDraft : null;
+  const formNick = d ? d.nick : (currentUser.nick || "");
+  const formSo2Id = d ? d.so2Id : (currentUser.so2Id || "");
+  const formSo2Link = d ? d.so2ProfileLink : (currentUser.so2ProfileLink || "");
+  const formAge = d ? d.age : (currentUser.age || "17");
+  const formRole = d ? d.playRole : (currentUser.playRole || "Рифлер / Энтри");
+  const formBio = d ? d.bio : (currentUser.bio || "");
+  const formPrivDm = d ? d.allowDm : (currentUser.privacy?.allowDm || "all");
+  const formPrivAge = d ? d.showAge : (currentUser.privacy?.showAge !== false);
+  const formPrivStats = d ? d.showStats : (currentUser.privacy?.showStats !== false);
+  const formPrivHistory = d ? d.showHistory : (currentUser.privacy?.showHistory !== false);
+
   const rolesList = ["Рифлер / Энтри", "Снайпер (AWM)", "Капитан (IGL)", "Люркер / Клатчер", "Саппорт"];
   const userFlag = targetUser.regionFlag || getFlagByRegionString(targetUser.region);
 
@@ -1426,135 +1542,194 @@ function renderPlayerProfileSection() {
   const idLockedBy7Days = hasLockedSo2Id && msPassed < sevenDaysMs;
 
   const bannerInlineStyle = targetUser.banner ? `background-image: url('${escapeHTML(targetUser.banner)}');` : "";
+  const ageFormatted = canSeeAge ? formatAgeRu(targetUser.age) : "";
 
   root.innerHTML = `
-    ${!isOwnProfile ? `<div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;"><button type="button" class="social-auth-btn" style="flex:0 0 auto; padding:8px 16px; font-size:10.5px;" onclick="window.viewPlayerProfile('${currentUser.uid}')">← Вернуться в мой профиль</button><button type="button" class="auth-submit-btn" style="width:auto; padding:8px 16px; font-size:10.5px;" onclick="window.openDirectChatWith('${targetUser.uid}')"><i class="fas fa-comment-dots"></i> Написать в ЛС</button></div>` : ''}
+    ${!isOwnProfile ? `
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+        <button type="button" class="social-auth-btn" style="flex:0 0 auto; padding:8px 16px; font-size:11px;" onclick="window.viewPlayerProfile('${currentUser.uid}')">← Мой профиль</button>
+      </div>
+    ` : ''}
 
     ${needOnboarding ? `
       <div class="mirror-card" style="margin-bottom:18px;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
-          <div style="font-family:var(--font-display); font-size:13px; font-weight:900; color:#ffffff; letter-spacing:1.2px;">НАСТРОЙКИ ПРОФИЛЯ</div>
+          <div style="font-family:var(--font-display); font-size:15px; font-weight:700; color:#ffffff;">Настройки профиля</div>
           <span class="glass-pill-badge">STANDOFF 2</span>
         </div>
         <form onsubmit="window.saveCompletedPlayerProfile(event)">
           <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:12px;">
-            <div class="auth-form-group" style="margin:0;"><label class="auth-label">Никнейм (латиница)</label><input type="text" id="prof-edit-nick" class="auth-input" style="padding-left:14px;" value="${escapeHTML(currentUser.nick || '')}" required></div>
-            <div class="auth-form-group" style="margin:0;"><label class="auth-label">ID в Standoff 2 ${idLockedBy7Days ? `(смена через ${daysLeft} дн.)` : ''}</label><input type="text" id="prof-edit-so2id" class="auth-input" style="padding-left:14px;" value="${escapeHTML(currentUser.so2Id || '')}" ${hasLockedSo2Id ? 'readonly' : 'required'}></div>
-            <div class="auth-form-group" style="margin:0;"><label class="auth-label">Ссылка на профиль SO2</label><input type="text" id="prof-edit-so2link" class="auth-input" style="padding-left:14px;" value="${escapeHTML(currentUser.so2ProfileLink || '')}" required></div>
-            <div class="auth-form-group" style="margin:0;"><label class="auth-label">Возраст</label><input type="number" id="prof-edit-age" class="auth-input" style="padding-left:14px;" min="10" max="60" value="${escapeHTML(currentUser.age || '17')}" required></div>
-            <div class="auth-form-group" style="margin:0;"><label class="auth-label">Регион (нельзя изменить)</label><input type="text" class="auth-input" style="padding-left:14px;" value="${escapeHTML(userFlag)} Зафиксирован" readonly disabled></div>
+            <div class="auth-form-group" style="margin:0;"><label class="auth-label">Никнейм (латиница)</label><input type="text" id="prof-edit-nick" class="auth-input" style="padding-left:14px;" value="${escapeHTML(formNick)}" oninput="window.onProfileFormInput()" required></div>
+            <div class="auth-form-group" style="margin:0;"><label class="auth-label">ID в Standoff 2 ${idLockedBy7Days ? `(смена через ${daysLeft} дн.)` : ''}</label><input type="text" id="prof-edit-so2id" class="auth-input" style="padding-left:14px;" value="${escapeHTML(formSo2Id)}" oninput="window.onProfileFormInput()" ${hasLockedSo2Id ? 'readonly' : 'required'}></div>
+            <div class="auth-form-group" style="margin:0;"><label class="auth-label">Ссылка на профиль SO2</label><input type="text" id="prof-edit-so2link" class="auth-input" style="padding-left:14px;" value="${escapeHTML(formSo2Link)}" oninput="window.onProfileFormInput()" required></div>
+            <div class="auth-form-group" style="margin:0;"><label class="auth-label">Возраст</label><input type="number" id="prof-edit-age" class="auth-input" style="padding-left:14px;" min="10" max="60" value="${escapeHTML(formAge)}" oninput="window.onProfileFormInput()" required></div>
             <div class="auth-form-group" style="margin:0;">
-              <label class="auth-label">Выбрать роль</label>
-              <input type="hidden" id="prof-edit-role" value="${escapeHTML(mainRole)}">
+              <label class="auth-label">Боевая роль</label>
+              <input type="hidden" id="prof-edit-role" value="${escapeHTML(formRole)}">
               <div class="glass-select-wrap" id="custom-role-dropdown">
                 <button type="button" class="glass-select-trigger" onclick="window.toggleGlassDropdown('custom-role-dropdown', event)">
-                  <span id="custom-role-label">${escapeHTML(mainRole)}</span><i class="fas fa-chevron-down" style="font-size:11px; color:var(--accent-soft);"></i>
+                  <span id="custom-role-label">${escapeHTML(formRole)}</span><i class="fas fa-chevron-down" style="font-size:11px; color:var(--accent-soft);"></i>
                 </button>
                 <div class="glass-select-menu">
-                  ${rolesList.map(r => `<button type="button" class="glass-select-option ${r === mainRole ? 'selected' : ''}" onclick="window.selectGlassDropdownOption('custom-role-dropdown', 'prof-edit-role', 'custom-role-label', '${escapeHTML(r)}')">${escapeHTML(r)}</button>`).join("")}
+                  ${rolesList.map(r => `<button type="button" class="glass-select-option ${r === formRole ? 'selected' : ''}" onclick="window.selectGlassDropdownOption('custom-role-dropdown', 'prof-edit-role', 'custom-role-label', '${escapeHTML(r)}'); window.onProfileFormInput();">${escapeHTML(r)}</button>`).join("")}
                 </div>
               </div>
             </div>
+            <div class="auth-form-group" style="margin:0; grid-column: 1 / -1;">
+              <label class="auth-label">Короткая подпись / статус под ником (до 80 символов)</label>
+              <input type="text" id="prof-edit-bio" class="auth-input" style="padding-left:14px;" maxlength="80" value="${escapeHTML(formBio)}" oninput="window.onProfileFormInput()" placeholder="Например: Минута терпения — 10 лет комфорта">
+            </div>
           </div>
-          ${hasLockedSo2Id ? `<div class="glass-subcard" style="margin-top:12px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding:12px 14px;"><div style="font-size:11.5px; color:var(--white-soft);">Смена SO2 ID доступна через <b>7 дней</b> по запросу Администрации.</div><button type="button" class="social-auth-btn" style="flex:0 0 auto; padding:8px 14px; font-size:10px;" onclick="window.requestSo2IdChangeToAdmin()">${currentUser.so2IdChangeRequested ? 'Запрос отправлен' : 'Запросить смену ID'}</button></div>` : ''}
+
+          <!-- НАСТРОЙКИ ПРИВАТНОСТИ -->
+          <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--edge-light);">
+            <div style="font-family:var(--font-display); font-size:13px; font-weight:700; color:#ffffff; margin-bottom:10px;">
+              <i class="fas fa-lock" style="color:var(--accent-soft); margin-right:6px;"></i> Настройки приватности
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:9px;">
+              <div class="privacy-toggle-row" style="flex-direction:column; align-items:stretch; gap:6px;">
+                <span style="font-size:11.5px; color:var(--white-dim);">Кто может писать в ЛС</span>
+                <select id="prof-priv-dm" class="auth-input" style="padding:7px 10px; font-size:12px;" onchange="window.onProfileFormInput()">
+                  <option value="all" ${formPrivDm === 'all' ? 'selected' : ''}>Все игроки</option>
+                  <option value="clan" ${formPrivDm === 'clan' ? 'selected' : ''}>Только соклановцы</option>
+                  <option value="none" ${formPrivDm === 'none' ? 'selected' : ''}>Никто</option>
+                </select>
+              </div>
+              <label class="privacy-toggle-row">
+                <span>Показывать возраст</span>
+                <input type="checkbox" id="prof-priv-age" ${formPrivAge ? 'checked' : ''} onchange="window.onProfileFormInput()">
+              </label>
+              <label class="privacy-toggle-row">
+                <span>Показывать статистику</span>
+                <input type="checkbox" id="prof-priv-stats" ${formPrivStats ? 'checked' : ''} onchange="window.onProfileFormInput()">
+              </label>
+              <label class="privacy-toggle-row">
+                <span>Показывать историю матчей</span>
+                <input type="checkbox" id="prof-priv-history" ${formPrivHistory ? 'checked' : ''} onchange="window.onProfileFormInput()">
+              </label>
+            </div>
+          </div>
+
+          ${hasLockedSo2Id ? `<div class="glass-subcard" style="margin-top:12px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding:12px 14px;"><div style="font-size:12px; color:var(--white-soft);">Смена SO2 ID доступна через <b>7 дней</b> по запросу Администрации.</div><button type="button" class="social-auth-btn" style="flex:0 0 auto; padding:8px 14px; font-size:11px;" onclick="window.requestSo2IdChangeToAdmin()">${currentUser.so2IdChangeRequested ? 'Запрос отправлен' : 'Запросить смену ID'}</button></div>` : ''}
+
           <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:16px;">
             <button type="button" class="social-auth-btn" style="flex:0 0 auto; padding:11px 16px;" onclick="window.triggerPhonePlayerAvatarUpload()"><i class="fas fa-camera" style="color:var(--accent-soft);"></i> Аватар</button>
             <button type="button" class="social-auth-btn" style="flex:0 0 auto; padding:11px 16px;" onclick="window.triggerPhoneProfileBannerUpload()"><i class="fas fa-image" style="color:var(--accent-soft);"></i> Баннер</button>
-            <button type="submit" class="auth-submit-btn" style="flex:1; min-width:200px;">СОХРАНИТЬ НАСТРОЙКИ</button>
+            <button type="submit" class="auth-submit-btn" style="flex:1; min-width:200px;">Сохранить настройки</button>
           </div>
         </form>
       </div>
     ` : ''}
 
-    <div class="mirror-card" style="margin-bottom:16px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
-        <span class="crimson-live-badge"><span class="crimson-dot-pulse"></span> STANDOFF 2</span>
-        ${isOwnProfile ? `
-          <div style="display:flex; gap:7px; flex-wrap:wrap;">
-            ${currentUser.isAdmin ? `<button type="button" class="auth-submit-btn" style="width:auto; padding:7px 13px; font-size:10px;" onclick="window.goRoute('/admin')"><i class="fas fa-user-shield"></i> Админ-панель</button>` : ''}
-            <button type="button" class="social-auth-btn" style="flex:0 0 auto; padding:7px 13px; font-size:10px;" onclick="window.toggleEditPlayerProfile(${!isEditingPlayerProfile})"><i class="fas fa-cog"></i> Настройки профиля</button>
-            <button type="button" class="social-auth-btn" style="flex:0 0 auto; padding:7px 11px; font-size:10px; color:#fb7185;" onclick="window.logoutCurrentUser()"><i class="fas fa-sign-out-alt"></i></button>
-          </div>
-        ` : ''}
-      </div>
+    <div class="mirror-card" style="margin-bottom:16px; padding:18px;">
+      <!-- БОЛЬШОЙ ЧИСТЫЙ БАННЕР ПРОФИЛЯ БЕЗ ТЕКСТОВ И КНОПОК ПОВЕРХ КАРТИНКИ -->
+      <div class="profile-clean-banner" style="${bannerInlineStyle}"></div>
 
-      <div class="profile-hero-banner" style="${bannerInlineStyle}; margin-bottom:16px;">
-        ${isOwnProfile ? `<button type="button" class="banner-upload-chip" onclick="window.triggerPhoneProfileBannerUpload()"><i class="fas fa-image" style="color:var(--accent-soft);"></i> Сменить баннер</button>` : ''}
-        <div class="profile-top-row" style="margin-top:8px;">
-          <div class="so2-avatar-stage esports-avatar-frame" ${isOwnProfile ? 'onclick="window.triggerPhonePlayerAvatarUpload()"' : ''}>
+      <!-- БЛОК ИДЕНТИЧНОСТИ ПОД БАННЕРОМ -->
+      <div class="profile-identity-block">
+        <div class="profile-identity-top">
+          <div class="profile-identity-avatar">
             <img src="${escapeHTML(targetUser.avatar)}" alt="Avatar">
-            ${isOwnProfile ? `<div class="so2-avatar-upload-badge"><i class="fas fa-camera"></i></div>` : ''}
           </div>
-          <div style="flex:1; min-width:180px;">
-            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
-              ${clan ? `<span class="glass-pill-badge" style="cursor:pointer;" onclick="window.viewClanProfile('${clan.id}')">[${escapeHTML(clan.tag)}] ${escapeHTML(clan.name)}</span>` : ''}
-              <span class="cp-badge-pill">${getCPEmblemSVG(14)} ${cpVal} CP</span>
-            </div>
-            <h2 style="font-family:var(--font-display); font-size:23px; font-weight:900; color:#ffffff; line-height:1.15;">${escapeHTML(targetUser.nick)}${renderUserBadgesHTML(targetUser)}</h2>
-            <div style="margin-top:10px;">
-              ${targetUser.so2ProfileLink ? `<a href="${escapeHTML(targetUser.so2ProfileLink)}" target="_blank" rel="noopener" class="so2-compact-emblem-btn">${getSO2EmblemSVG(15)} <span>STANDOFF 2</span></a>` : `<button type="button" class="so2-compact-emblem-btn" onclick="${isOwnProfile ? 'window.toggleEditPlayerProfile(true)' : ''}">${getSO2EmblemSVG(15)} <span>STANDOFF 2</span></button>`}
-            </div>
+          <div class="profile-identity-actions">
+            ${!isOwnProfile ? (canDm
+              ? `<button type="button" class="auth-submit-btn" style="width:auto; padding:8px 16px; font-size:11.5px;" onclick="window.openDirectChatWith('${targetUser.uid}')"><i class="fas fa-paper-plane" style="margin-right:5px;"></i> Написать</button>`
+              : `<span class="glass-pill-badge">ЛС закрыты</span>`) : ''}
+            ${isOwnProfile ? `
+              ${currentUser.isAdmin ? `<button type="button" class="auth-submit-btn" style="width:auto; padding:8px 13px; font-size:11px;" onclick="window.goRoute('/admin')"><i class="fas fa-user-shield"></i> Админ</button>` : ''}
+              <button type="button" class="social-auth-btn" style="flex:0 0 auto; padding:8px 13px; font-size:11px;" onclick="window.toggleEditPlayerProfile(${!isEditingPlayerProfile})"><i class="fas fa-cog"></i> Настройки</button>
+              <button type="button" class="social-auth-btn" style="flex:0 0 auto; padding:8px 11px; font-size:11px; color:#fb7185;" onclick="window.logoutCurrentUser()" title="Выйти"><i class="fas fa-sign-out-alt"></i></button>
+            ` : ''}
           </div>
+        </div>
+
+        <div class="profile-name-row">
+          <h2 class="profile-name-h2">${escapeHTML(targetUser.nick)}</h2>
+          <span class="profile-flag-emoji" title="Регион">${escapeHTML(userFlag)}</span>
+          ${renderUserBadgesHTML(targetUser)}
+        </div>
+
+        <!-- КОМПАКТНАЯ СТРОКА ID И ВОЗРАСТА (БЕЗ ЛИШНИХ ОКОШЕК) -->
+        <div class="profile-inline-meta">
+          <button type="button" class="profile-inline-id-btn" onclick="event.preventDefault(); event.stopPropagation(); window.copyPlayerSo2Id('${escapeHTML(targetUser.so2Id || '')}')">
+            <span>ID ${escapeHTML(targetUser.so2Id || '—')}</span>
+            <i class="far fa-copy" style="font-size:10px; color:var(--accent-soft);"></i>
+          </button>
+          ${ageFormatted ? `<span>•</span><span>${escapeHTML(ageFormatted)}</span>` : ''}
+          ${targetUser.playRole ? `<span>•</span><span>${escapeHTML(targetUser.playRole)}</span>` : ''}
+        </div>
+
+        ${targetUser.bio ? `<div class="profile-bio-quote">${escapeHTML(targetUser.bio)}</div>` : ''}
+
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:2px;">
+          ${clan ? `<span class="glass-pill-badge" style="cursor:pointer;" onclick="window.viewClanProfile('${clan.id}')">[${escapeHTML(clan.tag)}] ${escapeHTML(clan.name)}</span>` : ''}
+          <span class="cp-badge-pill">${getCPEmblemSVG(14)} ${cpVal} CP</span>
+          ${targetUser.so2ProfileLink
+            ? `<a href="${escapeHTML(targetUser.so2ProfileLink)}" target="_blank" rel="noopener" class="so2-compact-emblem-btn" onclick="event.stopPropagation()">${getSO2EmblemSVG(15)} <span>STANDOFF 2</span></a>`
+            : `<button type="button" class="so2-compact-emblem-btn" onclick="event.preventDefault(); event.stopPropagation(); ${isOwnProfile ? 'window.toggleEditPlayerProfile(true)' : ''}">${getSO2EmblemSVG(15)} <span>STANDOFF 2</span></button>`}
         </div>
       </div>
 
-      <div class="tri-gauges-stage" style="margin-bottom:16px;">
-        ${buildDynamicCircularGauge({
-          id: "pl_kd_ratio", size: 104, strokeWidth: 7,
-          pct: (st.kills || 0) + (st.deaths || 0) > 0 ? Math.round(((st.kills || 0) / ((st.kills || 0) + (st.deaths || 0))) * 100) : 8,
-          centerValue: `${st.kills || 0} / ${st.deaths || 0}`, centerSub: "K / D",
-          label: "Убийств / Смертей", isPositive: (st.kills || 0) >= (st.deaths || 0) && (st.kills || 0) > 0, elevated: false
-        })}
-        ${buildDynamicCircularGauge({
-          id: "pl_kd_main", size: 128, strokeWidth: 8.5, pct: kdPct,
-          centerValue: kdFormatted, centerSub: "K/D", label: "K/D", isPositive: kdNum >= 1.0, elevated: true
-        })}
-        ${buildDynamicCircularGauge({
-          id: "pl_wr", size: 104, strokeWidth: 7, pct: wrGaugePct,
-          centerValue: `${wrPct}%`, centerSub: `${st.wins || 0}W / ${st.losses || 0}L`,
-          label: "W/R (Win Rate)", isPositive: wrPct >= 50, elevated: false
-        })}
-      </div>
-
-      <div class="passport-meta-grid">
-        <div class="passport-meta-cell" style="cursor:pointer;" onclick="window.copyPlayerSo2Id('${escapeHTML(targetUser.so2Id || '')}')"><div class="passport-meta-lbl"><i class="fas fa-id-badge" style="color:var(--accent-soft);"></i> Игровой ID (SO2)</div><div class="passport-meta-val" style="font-family:var(--font-display); display:flex; align-items:center; justify-content:space-between;"><span class="allow-copy">${escapeHTML(targetUser.so2Id || 'Не указан')}</span><i class="far fa-copy" style="font-size:11px; color:var(--accent-soft);"></i></div></div>
-        <div class="passport-meta-cell"><div class="passport-meta-lbl"><i class="fas fa-user-clock" style="color:var(--accent-soft);"></i> Возраст</div><div class="passport-meta-val">${escapeHTML(targetUser.age ? targetUser.age + ' лет' : 'Не указан')}</div></div>
-        <div class="passport-meta-cell"><div class="passport-meta-lbl"><i class="fas fa-flag" style="color:var(--accent-soft);"></i> Регион</div><div class="passport-meta-val" style="font-size:20px; line-height:1;">${escapeHTML(userFlag)}</div></div>
-        <div class="passport-meta-cell"><div class="passport-meta-lbl"><i class="fas fa-crosshairs" style="color:var(--accent-soft);"></i> Боевая роль</div><div class="passport-meta-val">${escapeHTML(mainRole)}</div></div>
-      </div>
-    </div>
-
-    <div class="mirror-card" style="padding:22px 24px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-        <span style="font-family:var(--font-display); font-size:12px; font-weight:900; color:#ffffff; letter-spacing:1px;">ИСТОРИЯ ТУРНИРНЫХ МАТЧЕЙ (${history.length})</span>
-        <span class="glass-pill-badge">СЫГРАНО: ${history.length}</span>
-      </div>
-      ${history.length === 0 ? `<div class="glass-subcard" style="text-align:center; padding:20px; font-size:12px; color:var(--white-dim);">История матчей пуста (0 игр).</div>` : `
-        <div style="display:flex; flex-direction:column; gap:8px;">
-          ${history.slice(0, 12).map(h => `
-            <div class="glass-subcard" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:11px 14px; border-left:3px solid ${h.result === 'WIN' ? '#16a34a' : '#b81421'};">
-              <div>
-                <div style="font-family:var(--font-display); font-size:12px; font-weight:900; color:#fff;">${escapeHTML(h.tournamentName)} • vs ${escapeHTML(h.opponent)}</div>
-                <div style="font-size:11px; color:var(--white-dim); margin-top:2px;">Карта: ${escapeHTML(h.map)} • Счёт: <b>${escapeHTML(h.score)}</b> • ${escapeHTML(h.date || '')}</div>
-              </div>
-              <div style="display:flex; align-items:center; gap:8px;">
-                <span class="glass-pill-badge" style="color:${h.result === 'WIN' ? '#86efac' : '#fb923c'};">${escapeHTML(h.result)}</span>
-                ${h.cpGained ? `<span class="cp-badge-pill">+${h.cpGained} CP</span>` : ''}
-              </div>
-            </div>
-          `).join("")}
+      <!-- БЛОК СТАТИСТИКИ: КИЛЛЫ БЕЗ КРУГА + ДИНАМИЧЕСКИЕ БЕЛО-КРАСНЫЕ ШКАЛЫ K/D И W/R -->
+      ${canSeeStats ? `
+        <div class="profile-stats-trio">
+          <div class="kills-plain-stat">
+            <i class="fas fa-crosshairs kills-plain-icon"></i>
+            <div class="kills-plain-num">${st.kills || 0}</div>
+            <div class="kills-plain-lbl">Киллы</div>
+          </div>
+          ${buildDynamicCircularGauge({
+            id: "pl_kd_main", size: 122, strokeWidth: 8, pct: kdPct,
+            centerValue: kdFormatted, centerSub: "K/D", label: "K/D", elevated: true
+          })}
+          ${buildDynamicCircularGauge({
+            id: "pl_wr", size: 102, strokeWidth: 7, pct: wrGaugePct,
+            centerValue: `${wrPct}%`, centerSub: `${st.wins || 0}W / ${st.losses || 0}L`,
+            label: "Win Rate", elevated: false
+          })}
+        </div>
+      ` : `
+        <div class="glass-subcard" style="text-align:center; padding:18px; font-size:12.5px; color:var(--white-dim);">
+          <i class="fas fa-lock" style="margin-right:6px;"></i> Игрок скрыл статистику в настройках приватности.
         </div>
       `}
     </div>
+
+    ${canSeeHistory ? `
+      <div class="mirror-card" style="padding:20px 22px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+          <span style="font-family:var(--font-display); font-size:13.5px; font-weight:700; color:#ffffff;">История матчей (${history.length})</span>
+          <span class="glass-pill-badge">Игр: ${history.length}</span>
+        </div>
+        ${history.length === 0 ? `<div class="glass-subcard" style="text-align:center; padding:20px; font-size:12.5px; color:var(--white-dim);">История матчей пока пуста.</div>` : `
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            ${history.slice(0, 12).map(h => `
+              <div class="glass-subcard" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding:11px 14px; border-left:3px solid ${h.result === 'WIN' ? '#22c55e' : '#c81825'};">
+                <div>
+                  <div style="font-family:var(--font-display); font-size:12.5px; font-weight:700; color:#fff;">${escapeHTML(h.tournamentName)} • vs ${escapeHTML(h.opponent)}</div>
+                  <div style="font-size:11.5px; color:var(--white-dim); margin-top:2px;">Карта: ${escapeHTML(h.map)} • Счёт: <b>${escapeHTML(h.score)}</b> • ${escapeHTML(h.date || '')}</div>
+                </div>
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span class="glass-pill-badge" style="color:${h.result === 'WIN' ? '#86efac' : '#f04856'};">${escapeHTML(h.result)}</span>
+                  ${h.cpGained ? `<span class="cp-badge-pill">+${h.cpGained} CP</span>` : ''}
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        `}
+      </div>
+    ` : ''}
   `;
 }
+
+window.onProfileFormInput = () => { captureProfileFormDraft(); };
 
 window.copyPlayerSo2Id = (idText) => {
   if (!idText) { window.toggleEditPlayerProfile(true); return window.showMirrorToast("Сначала укажите игровой ID Standoff 2!"); }
   try { navigator.clipboard.writeText(idText); window.showMirrorToast(`Игровой ID ${idText} скопирован!`); }
   catch (e) { window.showMirrorToast(`Ваш SO2 ID: ${idText}`); }
 };
-window.toggleEditPlayerProfile = (state) => { isEditingPlayerProfile = Boolean(state); renderPlayerProfileSection(); };
+window.toggleEditPlayerProfile = (state) => { isEditingPlayerProfile = Boolean(state); if (!isEditingPlayerProfile) profileEditDraft = null; renderPlayerProfileSection(); };
 window.requestSo2IdChangeToAdmin = () => { if (!currentUser) return; currentUser.so2IdChangeRequested = true; saveCurrentUserEverywhere(); window.showMirrorToast("Запрос отправлен Администрации!"); };
 
 window.saveCompletedPlayerProfile = (e) => {
@@ -1576,8 +1751,25 @@ window.saveCompletedPlayerProfile = (e) => {
 
   currentUser.nick = rawNick;
   if (!hadPreviousId) { currentUser.so2Id = so2Id; currentUser.so2IdUpdatedAt = Date.now(); }
-  currentUser.so2ProfileLink = so2Link; currentUser.age = age; currentUser.playRole = playRole;
-  currentUser.profileCompleted = true; isEditingPlayerProfile = false;
+  const bioVal = (document.getElementById("prof-edit-bio")?.value || "").trim().slice(0, 80);
+  const privAllowDm = document.getElementById("prof-priv-dm")?.value || "all";
+  const privShowAge = Boolean(document.getElementById("prof-priv-age")?.checked ?? true);
+  const privShowStats = Boolean(document.getElementById("prof-priv-stats")?.checked ?? true);
+  const privShowHistory = Boolean(document.getElementById("prof-priv-history")?.checked ?? true);
+
+  currentUser.so2ProfileLink = so2Link;
+  currentUser.age = age;
+  currentUser.playRole = playRole;
+  currentUser.bio = bioVal;
+  currentUser.privacy = {
+    allowDm: privAllowDm,
+    showAge: privShowAge,
+    showStats: privShowStats,
+    showHistory: privShowHistory
+  };
+  currentUser.profileCompleted = true;
+  isEditingPlayerProfile = false;
+  profileEditDraft = null;
   saveCurrentUserEverywhere();
   window.showMirrorToast("Настройки профиля сохранены!");
 };
@@ -1730,13 +1922,15 @@ function pushUserNotification(targetUid, title, text, type = "info", meta = {}) 
 function updateNotificationsBadgeUI() {
   const badge = document.getElementById("top-notif-badge");
   const bellBtn = document.getElementById("top-notif-btn");
-  const chatBtn = document.getElementById("top-chat-btn");
+  const floatChat = document.getElementById("floating-global-chat-btn");
   if (bellBtn) bellBtn.style.display = currentUser ? "inline-flex" : "none";
-  if (chatBtn) chatBtn.style.display = currentUser ? "inline-flex" : "none";
+  if (floatChat) floatChat.style.display = currentUser ? "inline-flex" : "none";
   if (!badge || !currentUser) return;
-  const unread = cloudNotifications.filter(n => (n.toUid === currentUser.uid || n.targetUid === currentUser.uid) && !n.read).length;
-  badge.innerText = unread > 9 ? "9+" : String(unread);
-  badge.classList.toggle("has-unread", unread > 0);
+  const unreadNotifs = cloudNotifications.filter(n => (n.toUid === currentUser.uid || n.targetUid === currentUser.uid) && !n.read).length;
+  const unreadDms = cloudDirectMessages.filter(m => m.toUid === currentUser.uid && m.read === false).length;
+  const totalUnread = unreadNotifs + unreadDms;
+  badge.innerText = totalUnread > 9 ? "9+" : String(totalUnread);
+  badge.classList.toggle("has-unread", totalUnread > 0);
 }
 
 function renderNotificationsListModal() {
@@ -1953,9 +2147,21 @@ window.setChatTabMode = (mode) => { activeChatMode = mode === "dm" ? "dm" : "glo
 window.openDirectChatWith = (peerUid) => {
   if (!currentUser) return window.goRoute("/authorization");
   if (!peerUid || peerUid === currentUser.uid) return;
+  const peerObj = cloudUsers.find(u => u.uid === peerUid);
+  if (peerObj && !canCurrentUserDmTarget(peerObj)) {
+    return window.showMirrorToast("Этот игрок ограничил входящие личные сообщения.", true);
+  }
   window.closeNotificationsModal();
+  window.closeGlassMoreModal();
   activeChatMode = "dm";
   activeDmPeerUid = peerUid;
+  // Помечаем входящие сообщения от этого собеседника прочитанными
+  const toRead = cloudDirectMessages.filter(m => m.fromUid === peerUid && m.toUid === currentUser.uid && m.read === false);
+  toRead.forEach(m => {
+    m.read = true;
+    if (auth.currentUser) setDoc(doc(db, "direct_messages", m.id), { read: true }, { merge: true }).catch(() => {});
+  });
+  updateNotificationsBadgeUI();
   window.goRoute("/chat");
 };
 
@@ -2030,6 +2236,7 @@ window.sendDirectMessageSubmit = async (e) => {
     fromUid: auth.currentUser.uid,
     toUid: activeDmPeerUid,
     text,
+    read: false,
     ts: now,
     time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
   };
@@ -2066,7 +2273,7 @@ function renderChatSection() {
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
         <div>
           <span class="crimson-live-badge"><span class="crimson-dot-pulse"></span> COMMUNICATION HUB</span>
-          <h2 style="font-family:var(--font-display); font-size:22px; font-weight:900; margin-top:8px;">ЧАТ ПЛАТФОРМЫ</h2>
+          <h2 style="font-family:var(--font-display); font-size:22px; font-weight:700; margin-top:8px;">${activeChatMode === "dm" ? "Личные сообщения" : "Общий чат"}</h2>
         </div>
         <div class="filter-pills-row">
           <button type="button" class="filter-pill-btn ${activeChatMode === 'global' ? 'active' : ''}" onclick="window.setChatTabMode('global')">Общий чат</button>
